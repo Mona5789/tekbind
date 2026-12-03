@@ -1090,36 +1090,70 @@ def register_api(request, key="CREATE", user_id=None):
 def login_api(request):
     email = request.POST.get('email', '')
     password = request.POST.get('password', '')
+
     try:
         user_obj = User.objects.get(email=email)
-        user = authenticate(username=user_obj.username, password=password)
+        user = authenticate(
+            username=user_obj.username,
+            password=password
+        )
+
         if not user:
-            return JsonResponse({"error": "Invalid credentials"},status=401)
-        # ✅ NORMAL USER → DIRECT LOGIN (NO OTP)
-        if not user.is_staff and not user.is_superuser:
-            login(request, user)
-            return JsonResponse({"status": "success","user_id": user.id})
+            return JsonResponse(
+                {"error": "Invalid credentials"},
+                status=401
+            )
+
+        # ✅ Direct login for Normal User, Admin and Super Admin
+        login(request, user)
+
+        return JsonResponse({
+            "status": "success",
+            "user_id": user.id,
+            "message": "Login successful"
+        })
+
+        # ==========================================
+        # OTP LOGIN LOGIC DISABLED
+        # ==========================================
+
         # Delete old OTPs
-        LoginOTP.objects.filter(user=user).delete()
+        # LoginOTP.objects.filter(user=user).delete()
+
         # Generate OTP
-        otp = generate_otp()
+        # otp = generate_otp()
+
         # Save OTP
-        otp_obj = LoginOTP(user=user, email=user.email, purpose="login")
-        otp_obj.set_otp(otp)
-        otp_obj.save()
+        # otp_obj = LoginOTP(
+        #     user=user,
+        #     email=user.email,
+        #     purpose="login"
+        # )
+        # otp_obj.set_otp(otp)
+        # otp_obj.save()
+
         # Send OTP
-        EmailMessage(
-            subject="OTP - Tekbind Login Code",
-            body = f"Your OTP is {otp} for staff user login. Valid for 5 minutes." if user.is_staff else f"Your OTP is {otp} for super admin login. Valid for 5 minutes.",
-            from_email="tekbind7@gmail.com",
-            to=["tekbind7@gmail.com"]
-        ).send()
+        # EmailMessage(
+        #     subject="OTP - Tekbind Login Code",
+        #     body=f"Your OTP is {otp}. Valid for 5 minutes.",
+        #     from_email="tekbind7@gmail.com",
+        #     to=["tekbind7@gmail.com"]
+        # ).send()
+
         # Store session
-        request.session['pre_auth_user_id'] = user.id
-        request.session.save()
-        return JsonResponse({"status": "otp_required","message": f"OTP sent to super admin"})
+        # request.session['pre_auth_user_id'] = user.id
+        # request.session.save()
+
+        # return JsonResponse({
+        #     "status": "otp_required",
+        #     "message": "OTP sent to super admin"
+        # })
+
     except User.DoesNotExist:
-        return login_view(request, "Invalid Credentials!!")
+        return JsonResponse(
+            {"error": "Invalid credentials"},
+            status=401
+        )
     
 @csrf_exempt
 def verify_login_otp(request):
